@@ -21,7 +21,7 @@ import shlex
 import os.path
 import os
 
-from SCons.Script.Main import main as scons_main, python_version_unsupported, version_string, path_string, revert_io, _exec_main, memory_stats, count_stats, SConsPrintHelpException, print_objects, print_memoizer, print_time, _main, _scons_user_error, exit_status, _scons_syntax_error, _scons_internal_error
+from SCons.Script.Main import main as scons_main, python_version_unsupported, version_string, path_string, revert_io, _exec_main, memory_stats, count_stats, SConsPrintHelpException, print_objects, print_memoizer, print_time, _main, _scons_user_error, _scons_syntax_error, _scons_internal_error
 from SCons.Script.Main import AddOption
 from steamroller.engines import registry
 from steamroller.environment import Environment
@@ -162,8 +162,6 @@ def _exec_main(parser, values) -> None:
 
 
 def main() -> None:
-    global OptionsParser
-    global exit_status
     global first_command_start
     global ENABLE_JSON
 
@@ -208,15 +206,17 @@ def main() -> None:
         action="store_true",
         help="If set, all other options are ignored, and steamroller will create a new template project in the current directory.  If existing files conflict with template files, they will *not* be overwritten."
     )
-    OptionsParser = parser
+    # Parallel jobs also read the options via SCons.Script.GetOption.
+    SCons.Script.Main.OptionsParser = parser
     try:
         try:
             _exec_main(parser, values)
+            # SCons updates its module attribute as it processes build results.
+            exit_status = SCons.Script.Main.exit_status
         finally:
             revert_io()
     except SystemExit as s:
-        if s:
-            exit_status = s.code
+        exit_status = s.code
     except KeyboardInterrupt:
         print("scons: Build interrupted.")
         sys.exit(2)
